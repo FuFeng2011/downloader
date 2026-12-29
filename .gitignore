@@ -1,0 +1,10 @@
+.tools/
+dist/
+release/
+bin/
+obj/
+.vs/
+tools/ffmpeg.exe
+*.log
+*.user
+*.suo

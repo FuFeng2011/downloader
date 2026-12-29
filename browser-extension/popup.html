@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=364, initial-scale=1">
+<title>扶风下载器</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+ <header>
+  <div class="mark" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></div>
+  <div><h1>扶风下载器</h1><small>浏览器接管 · 本机连接</small></div>
+ </header>
+ <div id="connect" class="connect" role="status"><span class="dot" aria-hidden="true"></span><div><strong id="connectTitle">正在检查本机连接</strong><p id="connectDetail">只联络这台电脑上的扶风下载器。</p></div></div>
+ <section aria-labelledby="mediaTitle">
+  <div class="section-head"><h2 id="mediaTitle">当前页面的媒体</h2><span id="count"></span></div>
+  <p id="empty" class="hint" hidden></p><div id="list" class="list" role="list"></div>
+ </section>
+ <footer><span id="foot" role="status">连接后可以在这里选择媒体。</span><button type="button" id="refresh" class="action">重新检查</button></footer>
+ <script src="popup.js"></script>
+</body></html>
