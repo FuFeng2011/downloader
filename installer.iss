@@ -27,7 +27,7 @@ ArchitecturesInstallIn64BitMode=x64
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Files]
-Source: "dist\2.0.0\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "dist\2.0.1\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{group}\扶风下载器 2.0"; Filename: "{app}\FufengNext.exe"; WorkingDir: "{app}"
