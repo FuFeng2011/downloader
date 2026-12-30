@@ -42,11 +42,11 @@ public partial class App : Application
         {
             AppPaths.EnsureDataDirectory();
             var settings = JsonFiles.Load(AppPaths.SettingsFile, () => new AppSettings());
-            if (string.IsNullOrWhiteSpace(settings.DownloadDirectory)) settings.DownloadDirectory = AppPaths.DefaultDownloadDirectory;
+            bool legacyDir = AppPaths.MigrateLegacyDownloadSettings(settings);
             settings.MaxConcurrentTasks = Math.Clamp(settings.MaxConcurrentTasks, 1, 32);
             settings.MaxConnectionsPerTask = Math.Clamp(settings.MaxConnectionsPerTask, 1, 64);
             settings.TrashRetentionDays = Math.Clamp(settings.TrashRetentionDays, 1, 3650);
-            if (settings.FirstRun) { settings.FirstRun = false; try { JsonFiles.Save(AppPaths.SettingsFile, settings); } catch { } }
+            if (settings.FirstRun || legacyDir) { settings.FirstRun = false; try { JsonFiles.Save(AppPaths.SettingsFile, settings); } catch { } }
             ThemeManager.Apply(true);
             if (settings.AutoStart) { try { StartupManager.Apply(true); } catch { } }
             _coordinator = new DownloadCoordinator(settings);

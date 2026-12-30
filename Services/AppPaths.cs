@@ -11,9 +11,17 @@ public static class AppPaths
     public static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "FufengNext.exe");
     public static string AppDirectory => AppContext.BaseDirectory;
     public static string ExtensionDirectory => Path.Combine(AppDirectory, "browser-extension");
-    public static string DefaultDownloadDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "扶风下载器");
-    public static string VersionDisplay { get; } = typeof(AppPaths).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "2.0.0";
+    public static string DefaultDownloadDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+    public static string LegacyDownloadDirectory => Path.Combine(DefaultDownloadDirectory, "扶风下载器");
+    public static string VersionDisplay { get; } = typeof(AppPaths).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "2.0.1";
     public static string VersionNumber => VersionDisplay.Split('-')[0];
+    public static bool MigrateLegacyDownloadSettings(AppSettings settings)
+    {
+        bool legacyDir = string.Equals((settings.DownloadDirectory ?? "").TrimEnd('\\', '/'), LegacyDownloadDirectory.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(settings.DownloadDirectory) || legacyDir) settings.DownloadDirectory = DefaultDownloadDirectory;
+        if (legacyDir) settings.AutoCategorize = true;
+        return legacyDir;
+    }
     public static void EnsureDataDirectory() => Directory.CreateDirectory(DataDirectory);
     public static string PartPath(DownloadTask t) => Path.Combine(t.SaveDirectory, t.FileName + "." + t.Id[..Math.Min(8, t.Id.Length)] + ".fufengpart");
     public static string HlsTempDirectory(DownloadTask t) => Path.Combine(t.SaveDirectory, ".fufeng-hls-" + t.Id[..Math.Min(12, t.Id.Length)]);

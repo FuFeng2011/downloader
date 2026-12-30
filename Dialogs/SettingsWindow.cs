@@ -66,7 +66,7 @@ public sealed class SettingsWindow : FluentWindow
         Heading(tasksPage, "任务与回收站");
         var manage = new StackPanel();
         _retention = AddNumber(manage, "回收站保留天数", "到期后只清理任务记录，已下载的文件会保留。范围 1 至 3650 天。", draft.TrashRetentionDays.ToString());
-        _categorize = AddCheck(manage, "按文件类型自动归类到 Video、Music、Images、Documents、Programs、Compressed 子文件夹", draft.AutoCategorize);
+        _categorize = AddCheck(manage, "按文件类型自动归类到 Video、Music、Images、Documents、Programs、Compressed 子文件夹；关闭后直接保存到上面的目录", draft.AutoCategorize);
         _clipboard = AddCheck(manage, "监视剪贴板里的下载链接", draft.ClipboardWatch);
         AddCard(tasksPage, manage); pages.Children.Add(tasksPage);
 

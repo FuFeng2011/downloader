@@ -2,14 +2,14 @@
 ; 独立 AppId，旧版安装与原快捷方式保持原样，不覆盖、不联动卸载。
 AppId={{C1B81D4F-357B-4953-9FC0-47B05CE41E7B}
 AppName=扶风下载器
-AppVersion=2.0.0
-VersionInfoVersion=2.0.0
+AppVersion=2.0.1
+VersionInfoVersion=2.0.1
 AppPublisher=扶风
 DefaultDirName={localappdata}\Programs\FufengNext
 DefaultGroupName=扶风下载器 2.0
 UninstallDisplayIcon={app}\FufengNext.exe
 OutputDir=release
-OutputBaseFilename=扶风下载器_2.0.0_安装程序
+OutputBaseFilename=扶风下载器_2.0.1_安装程序
 SetupIconFile=Assets\fufeng.ico
 Compression=lzma2/ultra64
 LZMANumFastBytes=273

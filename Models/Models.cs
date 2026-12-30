@@ -248,7 +248,7 @@ public sealed class AppSettings
     public int MaxConnectionsPerTask { get; set; } = 8;
     public long GlobalLimitBytesPerSec { get; set; } = 0;
     public bool MinimizeToTrayOnClose { get; set; } = true;
-    public bool AutoCategorize { get; set; } = false;
+    public bool AutoCategorize { get; set; } = true;
     public bool ClipboardWatch { get; set; } = false;
     public bool AutoStart { get; set; } = false;
     public CompletionAction CompletionAction { get; set; } = CompletionAction.None;
