@@ -119,7 +119,7 @@ async function intercept(item) {
   if (!Number.isFinite(startedAt) || startedAt < ACTIVATED_AT - 5000) return;
   const state = await refreshConfig(true);
   if (!state.connected || !state.enabled) return;
-  const url = item.url || item.finalUrl;
+  const url = item.finalUrl || item.url;
   if (!isHttp(url)) return;
   const payload = {url, fileName: safeName(item.filename) || nameFromUrl(url), referer: (item.referrer && isHttp(item.referrer)) ? item.referrer : '', userAgent: navigator.userAgent, cookie: await cookieFor(item.finalUrl || url), size: Math.max(0, Number(item.totalBytes || item.fileSize) || 0)};
   try { await chrome.downloads.cancel(item.id); } catch { return; }

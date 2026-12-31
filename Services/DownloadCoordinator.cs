@@ -37,13 +37,15 @@ public sealed class DownloadCoordinator : IDisposable
             if (t.DeletedAt == null && t.Status != DownloadStatus.Completed && Directory.Exists(t.SaveDirectory) == false) Directory.CreateDirectory(t.SaveDirectory);
             if (t.Status == DownloadStatus.Completed && t.Kind == DownloadKind.Http && string.IsNullOrEmpty(Path.GetExtension(t.FileName)))
             {
+                string oldPath = Path.Combine(t.SaveDirectory, t.FileName);
                 string inferred = FileKinds.ExtensionForContentType(t.ContentType);
+                if (inferred.Length == 0 && File.Exists(oldPath)) inferred = FileKinds.ExtensionFromFile(oldPath);
                 if (inferred.Length > 0)
                 {
                     string renamed = ByteText.FileSafe(t.FileName + inferred);
                     try
                     {
-                        string oldPath = Path.Combine(t.SaveDirectory, t.FileName), newPath = Path.Combine(t.SaveDirectory, renamed);
+                        string newPath = Path.Combine(t.SaveDirectory, renamed);
                         if (File.Exists(oldPath) && !File.Exists(newPath)) { File.Move(oldPath, newPath); t.FileName = renamed; migrated = true; }
                         else if (!File.Exists(oldPath) && File.Exists(newPath)) { t.FileName = renamed; migrated = true; }
                     }
@@ -93,7 +95,7 @@ public sealed class DownloadCoordinator : IDisposable
     {
         url = url.Trim();
         var task = new DownloadTask { Url = url, SaveDirectory = string.IsNullOrWhiteSpace(saveDirectory) ? Settings.DownloadDirectory : saveDirectory!, Referer = referer, Cookie = cookie, UserAgent = userAgent, FromBrowser = fromBrowser, AudioUrl = audioUrl, AudioCookie = audioCookie };
-        if (!string.IsNullOrWhiteSpace(fileName)) { task.FileName = ByteText.FileSafe(fileName); task.AutoFileName = false; }
+        if (!string.IsNullOrWhiteSpace(fileName)) { task.FileName = ByteText.FileSafe(fileName); task.AutoFileName = fromBrowser; }
         else { var derived = DeriveName(url); if (!string.IsNullOrWhiteSpace(derived)) task.FileName = derived; }
         if (url.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
         {
@@ -339,6 +341,13 @@ public sealed class DownloadCoordinator : IDisposable
     void FinalizeCompleted(DownloadTask task, string part)
     {
         if (!File.Exists(part)) throw new IOException("下载完成但找不到临时文件。");
+        if (task.Kind == DownloadKind.Http && string.IsNullOrEmpty(Path.GetExtension(task.FileName)))
+        {
+            string ext = FileKinds.ExtensionForContentType(task.ContentType);
+            if (ext.Length == 0) ext = FileKinds.ExtensionFromFile(part);
+            if (ext.Length == 0) ext = ".bin";
+            task.FileName = ByteText.FileSafe(task.FileName + ext);
+        }
         string dir = task.SaveDirectory;
         if (Settings.AutoCategorize && task.UseAutoCategory && task.Kind != DownloadKind.BitTorrent)
         {

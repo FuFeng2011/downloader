@@ -156,7 +156,7 @@ public sealed class DownloadEngine
 
     async Task<string> DownloadHttpAsync(DownloadTask task, AppSettings settings, CancellationToken ct)
     {
-        long? probeTotal = null; bool supportsRange; string? etag = null, modified = null, cdName = null, mediaType = null;
+        long? probeTotal = null; bool supportsRange; string? etag = null, modified = null, cdName = null, mediaType = null, finalUrl = null;
         using (var probe = Request(task, HttpMethod.Get, task.Url))
         {
             probe.Headers.Range = new RangeHeaderValue(0, 0);
@@ -169,20 +169,10 @@ public sealed class DownloadEngine
             else { probeTotal = resp.Content.Headers.ContentLength; supportsRange = false; }
             etag = resp.Headers.ETag?.ToString(); modified = resp.Content.Headers.LastModified?.ToString("R");
             cdName = resp.Content.Headers.ContentDisposition?.FileNameStar ?? resp.Content.Headers.ContentDisposition?.FileName;
+            finalUrl = resp.RequestMessage?.RequestUri?.AbsoluteUri;
             task.ContentType = mediaType;
         }
-        if (cdName == null) cdName = FileNameFromUrl(task.Url, mediaType);
-        if (!string.IsNullOrWhiteSpace(cdName))
-        {
-            var decoded = cdName.Trim().Trim('"'); try { decoded = Uri.UnescapeDataString(decoded); } catch { }
-            var resolved = ByteText.FileSafe(decoded);
-            if (task.AutoFileName || string.IsNullOrWhiteSpace(task.FileName) || task.FileName == "下载任务") { task.FileName = resolved; task.AutoFileName = false; }
-        }
-        if (string.IsNullOrEmpty(Path.GetExtension(task.FileName)))
-        {
-            string inferred = FileKinds.ExtensionForContentType(mediaType);
-            if (inferred.Length > 0) task.FileName = ByteText.FileSafe(task.FileName + inferred);
-        }
+        ApplyHttpFileName(task, cdName, finalUrl ?? task.Url, mediaType);
         var oldTotal = task.TotalBytes; var oldEtag = task.ETag; var oldModified = task.LastModified;
         var hasProgress = task.Segments.Count > 0 || task.CompletedBytes > 0;
         var changed = hasProgress && ((oldTotal > 0 && probeTotal > 0 && oldTotal != probeTotal) || (oldEtag != null && oldEtag != etag) || (oldEtag == null && oldModified != null && oldModified != modified));
@@ -238,15 +228,52 @@ public sealed class DownloadEngine
         return AppPaths.PartPath(task);
     }
 
-    static string? FileNameFromUrl(string url, string? mediaType)
+    static void ApplyHttpFileName(DownloadTask task, string? dispositionName, string url, string? mediaType)
     {
-        string name = "";
-        try { var u = new Uri(url); name = Uri.UnescapeDataString(Path.GetFileName(u.AbsolutePath)); } catch { }
-        if (string.IsNullOrWhiteSpace(name))
+        string serverName = RemoteFileName(dispositionName);
+        string urlName = FileNameFromUrl(url);
+        string current = task.FileName ?? "";
+        bool manual = !task.AutoFileName && !task.FromBrowser && !IsPlaceholderName(current);
+        string chosen = "";
+        if (manual) chosen = current;
+        else if (serverName.Length > 0 && !IsPlaceholderName(serverName)) chosen = serverName;
+        else if (urlName.Length > 0 && !IsPlaceholderName(urlName)) chosen = urlName;
+        else if (serverName.Length > 0) chosen = serverName;
+        else if (urlName.Length > 0) chosen = urlName;
+        else chosen = current;
+        if (chosen.Length > 0) task.FileName = ByteText.FileSafe(chosen);
+        if (string.IsNullOrEmpty(Path.GetExtension(task.FileName)))
         {
-            name = (mediaType ?? "").ToLowerInvariant() switch { "video/mp4" => "视频.mp4", "video/webm" => "视频.webm", "audio/mpeg" => "音频.mp3", "audio/mp4" => "音频.m4a", "image/jpeg" => "图片.jpg", "image/png" => "图片.png", "application/pdf" => "文档.pdf", "application/zip" => "压缩包.zip", _ => "下载的文件" };
+            string inferred = FileKinds.ExtensionForContentType(mediaType);
+            if (inferred.Length == 0 && urlName.Length > 0) { string fromUrl = Path.GetExtension(urlName); if (fromUrl.Length is > 1 and <= 16) inferred = fromUrl; }
+            if (inferred.Length > 0) task.FileName = ByteText.FileSafe(task.FileName + inferred);
         }
-        return name;
+        task.AutoFileName = false;
+    }
+    static bool IsPlaceholderName(string? name)
+    {
+        string stem = Path.GetFileNameWithoutExtension((name ?? "").Trim()).Trim();
+        return stem.Length == 0 || stem is "下载任务" or "下载文件" or "下载的文件" or "文件" or "未命名文件" or "下载" or "download" or "file";
+    }
+    static string RemoteFileName(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        string s = raw.Trim(); if (s.Length >= 2 && s[0] == '"' && s[^1] == '"') s = s[1..^1];
+        s = s.Replace("\\\"", "\"").Replace("\\\\", "\\");
+        try { s = Uri.UnescapeDataString(s); } catch { }
+        s = s.Replace('\\', '/'); s = s[(s.LastIndexOf('/') + 1)..].Trim().TrimEnd('.', ' ');
+        return s.Length == 0 ? "" : ByteText.FileSafe(s);
+    }
+    static string FileNameFromUrl(string url)
+    {
+        try
+        {
+            var u = new Uri(url);
+            string name = Uri.UnescapeDataString(Path.GetFileName(u.AbsolutePath));
+            if (string.IsNullOrWhiteSpace(name)) return "";
+            return ByteText.FileSafe(name);
+        }
+        catch { return ""; }
     }
 
     async Task DownloadSegmentedAsync(DownloadTask task, AppSettings settings, string part, CancellationToken ct)

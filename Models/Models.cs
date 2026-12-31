@@ -220,13 +220,52 @@ public static class FileKinds
         ["audio/mpeg"]=".mp3",["audio/mp3"]=".mp3",["audio/mp4"]=".m4a",["audio/x-m4a"]=".m4a",["audio/aac"]=".aac",["audio/x-aac"]=".aac",["audio/flac"]=".flac",["audio/x-flac"]=".flac",["audio/wav"]=".wav",["audio/x-wav"]=".wav",["audio/ogg"]=".ogg",["audio/opus"]=".opus",["audio/x-ms-wma"]=".wma",
         ["image/jpeg"]=".jpg",["image/jpg"]=".jpg",["image/png"]=".png",["image/gif"]=".gif",["image/webp"]=".webp",["image/bmp"]=".bmp",["image/svg+xml"]=".svg",["image/avif"]=".avif",["image/heic"]=".heic",["image/tiff"]=".tif",["image/x-icon"]=".ico",["image/vnd.microsoft.icon"]=".ico",
         ["application/pdf"]=".pdf",["application/zip"]=".zip",["application/x-zip-compressed"]=".zip",["application/x-rar-compressed"]=".rar",["application/vnd.rar"]=".rar",["application/x-7z-compressed"]=".7z",["application/gzip"]=".gz",["application/x-tar"]=".tar",["application/x-bzip2"]=".bz2",["application/x-xz"]=".xz",["application/x-iso9660-image"]=".iso",
-        ["application/vnd.android.package-archive"]=".apk",["application/x-msdownload"]=".exe",["application/vnd.microsoft.portable-executable"]=".exe",["application/msword"]=".doc",["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]=".docx",["application/vnd.ms-excel"]=".xls",["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]=".xlsx",["application/vnd.ms-powerpoint"]=".ppt",["application/vnd.openxmlformats-officedocument.presentationml.presentation"]=".pptx",["application/epub+zip"]=".epub",
+        ["application/vnd.android.package-archive"]=".apk",["application/x-msdownload"]=".exe",["application/x-msdos-program"]=".exe",["application/x-dosexec"]=".exe",["application/vnd.microsoft.portable-executable"]=".exe",["application/x-msi"]=".msi",["application/x-ms-installer"]=".msi",["application/vnd.ms-msi"]=".msi",["application/msword"]=".doc",["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]=".docx",["application/vnd.ms-excel"]=".xls",["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]=".xlsx",["application/vnd.ms-powerpoint"]=".ppt",["application/vnd.openxmlformats-officedocument.presentationml.presentation"]=".pptx",["application/epub+zip"]=".epub",
         ["text/plain"]=".txt",["text/html"]=".html",["text/css"]=".css",["text/javascript"]=".js",["application/javascript"]=".js",["application/json"]=".json",["application/xml"]=".xml",["text/xml"]=".xml"
     };
     public static string ExtensionForContentType(string? contentType)
     {
         string type = (contentType ?? "").Split(';')[0].Trim().ToLowerInvariant();
         return ContentTypeMap.TryGetValue(type, out var ext) ? ext : "";
+    }
+    public static string ExtensionFromFile(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            Span<byte> head = stackalloc byte[4096];
+            int n = stream.ReadAtLeast(head, head.Length, false);
+            if (n < 4) return "";
+            var b = head[..n];
+            if (b[0] == 0x4D && b[1] == 0x5A) return ".exe";
+            if (b[0] == 0x25 && b[1] == 0x50 && b[2] == 0x44 && b[3] == 0x46) return ".pdf";
+            if (n >= 8 && b[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })) return ".png";
+            if (b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return ".jpg";
+            if (b[..4].SequenceEqual("GIF8"u8)) return ".gif";
+            if (n >= 12 && b[..4].SequenceEqual("RIFF"u8))
+            {
+                if (b[8..12].SequenceEqual("WEBP"u8)) return ".webp";
+                if (b[8..12].SequenceEqual("WAVE"u8)) return ".wav";
+                if (b[8..12].SequenceEqual("AVI "u8)) return ".avi";
+            }
+            if (n >= 12 && b[4..8].SequenceEqual("ftyp"u8))
+            {
+                if (b[8..12].SequenceEqual("qt  "u8)) return ".mov";
+                if (b[8..12].SequenceEqual("M4A "u8) || b[8..12].SequenceEqual("M4B "u8)) return ".m4a";
+                return ".mp4";
+            }
+            if (b[..4].SequenceEqual("OggS"u8)) return ".ogg";
+            if (b[..4].SequenceEqual("fLaC"u8)) return ".flac";
+            if (b[..3].SequenceEqual("ID3"u8)) return ".mp3";
+            if (b[..3].SequenceEqual("FLV"u8)) return ".flv";
+            if (b[..4].SequenceEqual(new byte[] { 0x1A, 0x45, 0xDF, 0xA3 })) return ".mkv";
+            if (b[..2].SequenceEqual("PK"u8)) return ".zip";
+            if (b[..4].SequenceEqual("Rar!"u8)) return ".rar";
+            if (n >= 6 && b[..6].SequenceEqual(new byte[] { 0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C })) return ".7z";
+            if (b[0] == 0x1F && b[1] == 0x8B) return ".gz";
+        }
+        catch { }
+        return "";
     }
     public static string CategoryOf(string fileName, DownloadKind kind = DownloadKind.Http)
     {

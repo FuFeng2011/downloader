@@ -41,13 +41,13 @@ public sealed class ResultWindow : FluentWindow
         Button close = DialogKit.Button("关闭"); close.IsCancel = true; close.Click += (_, _) => Close();
         if (success)
         {
-            Button folder = DialogKit.Button("打开文件夹"); folder.Margin = new Thickness(0, 0, 8, 0); folder.Click += (_, _) => OpenFolder();
-            Button file = DialogKit.Button("打开文件", "PrimaryButtonStyle"); file.Margin = new Thickness(0, 0, 8, 0); file.Click += (_, _) => OpenFile();
+            Button folder = DialogKit.Button("打开文件夹"); folder.Margin = new Thickness(0, 0, 8, 0); folder.Click += (_, _) => { OpenFolder(); Close(); };
+            Button file = DialogKit.Button("打开文件", "PrimaryButtonStyle"); file.Margin = new Thickness(0, 0, 8, 0); file.Click += (_, _) => { OpenFile(); Close(); };
             row.Children.Add(folder); row.Children.Add(file); row.Children.Add(close);
         }
         else
         {
-            Button folder = DialogKit.Button("打开文件夹"); folder.Margin = new Thickness(0, 0, 8, 0); folder.Click += (_, _) => OpenFolder();
+            Button folder = DialogKit.Button("打开文件夹"); folder.Margin = new Thickness(0, 0, 8, 0); folder.Click += (_, _) => { OpenFolder(); Close(); };
             Button retry = DialogKit.Button("重试", "PrimaryButtonStyle"); retry.Margin = new Thickness(0, 0, 8, 0);
             retry.Click += (_, _) => { try { _coordinator.Resume(_task); _onRetry?.Invoke(_task); } catch { } Close(); };
             row.Children.Add(folder); row.Children.Add(retry); row.Children.Add(close);
