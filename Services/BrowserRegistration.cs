@@ -39,12 +39,31 @@ public static class BrowserRegistration
     }
 
     /// <summary>Copies the bundled unpacked extension to a stable per-user folder so it survives test-folder moves.</summary>
+    public static bool IsExtensionCurrent()
+    {
+        try
+        {
+            string source = AppPaths.ExtensionDirectory;
+            string destination = AppPaths.InstalledExtensionDirectory;
+            if (!Directory.Exists(destination)) return false;
+            foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+            {
+                string target = Path.Combine(destination, Path.GetRelativePath(source, file));
+                if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(file).Length) return false;
+                if (!File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(file))) return false;
+            }
+            return File.Exists(Path.Combine(source, "manifest.json"));
+        }
+        catch { return false; }
+    }
+
     public static string StageExtension()
     {
         string source = Path.Combine(AppPaths.ExtensionDirectory, "manifest.json");
         if (!File.Exists(source)) throw new FileNotFoundException("随附的浏览器扩展文件不完整。", source);
         Directory.CreateDirectory(AppPaths.DataDirectory);
         string destination = AppPaths.InstalledExtensionDirectory;
+        if (IsExtensionCurrent()) return destination;
         string staging = destination + ".staging-" + Guid.NewGuid().ToString("N");
         try
         {
@@ -53,8 +72,7 @@ public static class BrowserRegistration
             {
                 string old = destination + ".old-" + Guid.NewGuid().ToString("N");
                 try { Directory.Move(destination, old); }
-                catch (IOException) { throw new IOException("浏览器正在使用扩展文件。请先在浏览器扩展管理页停用这个扩展，再点一次准备扩展文件。"); }
-                catch (UnauthorizedAccessException) { throw new IOException("浏览器正在使用扩展文件。请先在浏览器扩展管理页停用这个扩展，再点一次准备扩展文件。"); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new IOException("浏览器正在使用旧版扩展文件。请关闭浏览器或先在扩展管理页移除旧扩展，再重新打开扶风下载器。"); }
                 try { Directory.Move(staging, destination); }
                 catch { try { Directory.Move(old, destination); } catch { } throw; }
                 try { Directory.Delete(old, true); } catch { }

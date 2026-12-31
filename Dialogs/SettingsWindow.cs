@@ -86,16 +86,17 @@ public sealed class SettingsWindow : FluentWindow
         _browserConfirm = AddCheck(browser, "开始下载前先确认文件名、大小、保存位置和链接", draft.BrowserConfirmBeforeDownload);
         _browserNotify = AddCheck(browser, "下载结果使用独立的小窗口告知，不发送系统通知", draft.BrowserNotifications);
         _floating = AddCheck(browser, "在视频页面显示悬浮嗅探按钮", draft.ShowFloatingButton);
-        var status = DialogKit.Text("浏览器扩展把下载交给本机的扶风下载器。", 12.5, "TextSecondaryBrush"); status.TextWrapping = TextWrapping.Wrap; status.Margin = new Thickness(0, 8, 0, 0); browser.Children.Add(status);
-        var how = DialogKit.Text("首次使用：点「准备扩展文件」，再打开浏览器扩展页，启用开发人员模式，点「加载解压缩的扩展」并选中下面的文件夹。更新应用后，重新准备文件，并在扩展卡片上点「重新加载」。", 12.5, "TextSecondaryBrush"); how.TextWrapping = TextWrapping.Wrap; how.Margin = new Thickness(0, 6, 0, 8); browser.Children.Add(how);
+        string prepared = "扩展文件已自动准备好，更新应用时也会自动更新。它把浏览器里的下载交给本机的扶风下载器。";
+        try { BrowserRegistration.StageExtension(); } catch (Exception ex) { prepared = ex is IOException ? ex.Message : "扩展文件暂时没能自动更新。" + DownloadErrors.Describe(ex); }
+        var status = DialogKit.Text(prepared, 12.5, "TextSecondaryBrush"); status.TextWrapping = TextWrapping.Wrap; status.Margin = new Thickness(0, 8, 0, 0); browser.Children.Add(status);
+        var how = DialogKit.Text("首次启用：点「点击复制」复制下面的路径，再打开 Edge 或 Chrome 的扩展页，开启「开发人员模式」，点「加载解压缩的扩展」，粘贴路径并选中这个文件夹。以后更新应用，只需在扩展卡片上点一次「重新加载」。", 12.5, "TextSecondaryBrush"); how.TextWrapping = TextWrapping.Wrap; how.Margin = new Thickness(0, 6, 0, 8); browser.Children.Add(how);
         var pathBox = MakeBox(AppPaths.InstalledExtensionDirectory, 1000); pathBox.IsReadOnly = true; pathBox.Margin = new Thickness(0, 0, 0, 8); browser.Children.Add(pathBox);
         var browserActions = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
-        var prepare = DialogKit.Button("准备扩展文件"); prepare.Margin = new Thickness(0, 0, 8, 6);
-        prepare.Click += (_, _) => { try { string installed = BrowserRegistration.StageExtension(); BrowserRegistration.Apply(true); _browserOn.IsChecked = true; pathBox.Text = installed; status.Text = "扩展文件已经更新。请在浏览器扩展页重新加载，完成后保存设置。"; } catch (Exception ex) { Fail("扩展文件没有准备好。" + DownloadErrors.Describe(ex)); } };
+        var copy = DialogKit.Button("点击复制", "PrimaryButtonStyle"); copy.MinWidth = 140; copy.Padding = new Thickness(24, 0, 24, 0); copy.Margin = new Thickness(0, 0, 8, 6);
+        copy.Click += (_, _) => { try { Clipboard.SetText(pathBox.Text); status.Text = "扩展路径已复制。到浏览器扩展页点「加载解压缩的扩展」，粘贴路径并选中这个文件夹。"; status.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush"); _error.Visibility = Visibility.Collapsed; } catch { Fail("没能复制扩展路径。剪贴板可能正被其他程序占用，请稍后再点一次。"); } };
         var edge = DialogKit.Button("打开 Edge 扩展页"); edge.Margin = new Thickness(0, 0, 8, 6); edge.Click += (_, _) => { try { BrowserRegistration.OpenExtensions("msedge"); } catch (Exception ex) { Fail("没有打开 Edge。" + DownloadErrors.Describe(ex)); } };
         var chrome = DialogKit.Button("打开 Chrome 扩展页"); chrome.Margin = new Thickness(0, 0, 8, 6); chrome.Click += (_, _) => { try { BrowserRegistration.OpenExtensions("chrome"); } catch (Exception ex) { Fail("没有打开 Chrome。" + DownloadErrors.Describe(ex)); } };
-        var folder = DialogKit.Button("打开扩展文件夹"); folder.Margin = new Thickness(0, 0, 8, 6); folder.Click += (_, _) => { try { string installed = BrowserRegistration.StageExtension(); BrowserRegistration.Apply(true); pathBox.Text = installed; System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + installed + "\"") { UseShellExecute = true }); } catch (Exception ex) { Fail("没有打开扩展文件夹。" + DownloadErrors.Describe(ex)); } };
-        browserActions.Children.Add(prepare); browserActions.Children.Add(edge); browserActions.Children.Add(chrome); browserActions.Children.Add(folder); browser.Children.Add(browserActions);
+        browserActions.Children.Add(copy); browserActions.Children.Add(edge); browserActions.Children.Add(chrome); browser.Children.Add(browserActions);
         AddCard(browserPage, browser); pages.Children.Add(browserPage);
 
         var aboutPage = new StackPanel { Margin = new Thickness(4, 0, 4, 0) };

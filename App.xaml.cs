@@ -41,6 +41,7 @@ public partial class App : Application
         try
         {
             AppPaths.EnsureDataDirectory();
+            try { BrowserRegistration.StageExtension(); } catch { /* Keep the previous staged files; the settings page shows the reason. */ }
             var settings = JsonFiles.Load(AppPaths.SettingsFile, () => new AppSettings());
             bool legacyDir = AppPaths.MigrateLegacyDownloadSettings(settings);
             settings.MaxConcurrentTasks = Math.Clamp(settings.MaxConcurrentTasks, 1, 32);
