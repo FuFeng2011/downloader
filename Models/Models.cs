@@ -140,7 +140,11 @@ public sealed class DownloadTask : Bindable
             if (Status == DownloadStatus.Failed) return string.IsNullOrWhiteSpace(Error) ? "可重试或更换下载链接" : Error;
             if (Status == DownloadStatus.Paused) return $"{Models.ByteText.Format(CompletedBytes)} / {FormatTotal()} · 已保存进度，可继续下载";
             if (Status == DownloadStatus.Queued) return TotalBytes > 0 ? $"共 {ByteText.Format(TotalBytes)} · 等待空闲下载位" : "等待空闲下载位";
-            if (IsPreparingStorage && CompletedBytes == 0 && TotalBytes > 0) return $"共 {ByteText.Format(TotalBytes)} · 正在分配磁盘空间并准备文件…";
+            if (IsPreparingStorage && TotalBytes > 0)
+            {
+                if (CompletedBytes == 0) return $"共 {ByteText.Format(TotalBytes)} · 正在分配磁盘空间并准备文件…";
+                return $"{ByteText.Format(CompletedBytes)} / {ByteText.Format(TotalBytes)} · 正在校验已下载的数据…";
+            }
             var speed = SpeedBps > 0 ? $"{ByteText.Format(SpeedBps)}/秒" : "正在获取速度…";
             if (TotalBytes > 0)
             {

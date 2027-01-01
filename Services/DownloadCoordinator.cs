@@ -402,6 +402,8 @@ public sealed class DownloadCoordinator : IDisposable
                     var t = _tasks.FirstOrDefault(x => x.Id == kv.Key); if (t == null) continue;
                     if (t.Status != DownloadStatus.Downloading) { t.SpeedBps = 0; continue; }
                     long bytes = t.CompletedBytes; active = true;
+                    // BT 的进度按整块校验后跳变，速度由传输引擎用实时接收速率写入；这里不能按块间差值覆盖成 0。
+                    if (t.Kind == DownloadKind.BitTorrent) { _lastSample[t.Id] = (bytes, now); t.TickProgress(); continue; }
                     if (_lastSample.TryGetValue(t.Id, out var prev))
                     {
                         double elapsed = (now - prev.ticks) / (double)Stopwatch.Frequency; long delta = bytes - prev.bytes; t.SpeedBps = elapsed > 0.05 && delta >= 0 ? (long)(delta / elapsed) : 0;
