@@ -21,7 +21,16 @@ public static class BtDownloader
         "udp://open.demonii.com:1337/announce",
         "udp://tracker.qu.ax:6969/announce",
         "udp://tracker.dler.org:6969/announce",
-        "http://tracker.opentrackr.org:1337/announce"
+        "http://tracker.opentrackr.org:1337/announce",
+        "udp://tracker.openbittorrent.com:6969/announce",
+        "udp://exodus.desync.com:6969/announce",
+        "udp://tracker.tiny-vps.com:6969/announce",
+        "udp://tracker.cyberia.is:6969/announce",
+        "udp://explodie.org:6969/announce",
+        "udp://tracker.bittor.pw:1337/announce",
+        "udp://tracker.moeking.me:6969/announce",
+        "https://tracker.tamersunion.org:443/announce",
+        "udp://open.nyaa.ro:6969/announce"
     };
     static EngineSettings MakeEngineSettings(string cache, int maxConnections, int rate) => new EngineSettingsBuilder
     {
@@ -43,7 +52,8 @@ public static class BtDownloader
         long taskCap = task.SpeedLimitBytesPerSec, globalCap = settings.GlobalLimitBytesPerSec;
         long cap = taskCap > 0 && globalCap > 0 ? Math.Min(taskCap, globalCap) : Math.Max(taskCap, globalCap);
         int rate = (int)Math.Clamp(cap, 0, int.MaxValue);
-        int peers = Math.Clamp(settings.MaxConnectionsPerTask, 1, 64);
+        // 迅雷这类客户端会同时维护大量连接；BT 单独用更高的连接预算，多保留几条候选链路来扛节点掉线。
+        int peers = Math.Clamp(settings.BtMaxConnections, 16, 128);
         Directory.CreateDirectory(AppPaths.BtCacheDirectory);
         Torrent torrent;
         bool stored = !string.IsNullOrWhiteSpace(task.SourcePath) && File.Exists(task.SourcePath);
@@ -75,7 +85,7 @@ public static class BtDownloader
         try
         {
             ct.ThrowIfCancellationRequested();
-            engine = new ClientEngine(MakeEngineSettings(AppPaths.BtCacheDirectory, Math.Max(60, peers * 2), rate));
+            engine = new ClientEngine(MakeEngineSettings(AppPaths.BtCacheDirectory, Math.Max(160, peers * 2), rate));
             var torrentSettings = MakeTorrentSettings(peers, rate);
             manager = await engine.AddAsync(torrent, stage, torrentSettings).ConfigureAwait(false);
             foreach (string tracker in manager.Torrent?.AnnounceUrls.SelectMany(t => t).Distinct() ?? Enumerable.Empty<string>())
@@ -103,13 +113,27 @@ public static class BtDownloader
                 catch { }
             }
             long lastBytes = -1; DateTime lastActivity = DateTime.UtcNow, preparingSince = DateTime.UtcNow;
+            double displayedRate = 0; int quietTicks = 0;
             while (true)
             {
                 ct.ThrowIfCancellationRequested();
                 await Task.Delay(500, ct).ConfigureAwait(false);
                 if (manager.State == TorrentState.Error) throw new TransientDownloadException("种子连接出现异常，进度已保留。");
-                // 进度只在整块通过校验后跳变；速度必须直接取引擎的实时接收速率，否则在慢速链路上两块之间会短暂显示为 0。
-                task.SpeedBps = Math.Max(0, (long)engine.TotalDownloadRate);
+                // 进度只在整块通过校验后跳变；速度读取引擎的实时接收速率，并做短暂平滑，单个采样抖动不会让界面瞬间掉回零速。
+                double liveRate = Math.Max(0, engine.TotalDownloadRate);
+                if (liveRate > 0)
+                {
+                    displayedRate = displayedRate <= 0 ? liveRate : displayedRate * 0.55 + liveRate * 0.45;
+                    quietTicks = 0;
+                }
+                else
+                {
+                    quietTicks++;
+                    displayedRate = quietTicks <= 4 ? displayedRate * 0.55 : 0;
+                }
+                task.SpeedBps = (long)Math.Round(Math.Max(0, displayedRate));
+                // 真实数据已经恢复时，及时清掉上一次重试留下的红色错误和「连接中断」状态。
+                if (task.SpeedBps > 0 && (task.RetryAttempt > 0 || task.Error != null)) { task.RetryAttempt = 0; task.Error = null; }
                 double progress = Math.Clamp(manager.Progress, 0, 100);
                 long bytes = Math.Min(meta.Size, (long)(meta.Size * (progress / 100.0)));
                 if (bytes != lastBytes) { lastBytes = bytes; lastActivity = DateTime.UtcNow; }

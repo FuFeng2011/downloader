@@ -145,7 +145,7 @@ public sealed class DownloadTask : Bindable
                 if (CompletedBytes == 0) return $"共 {ByteText.Format(TotalBytes)} · 正在分配磁盘空间并准备文件…";
                 return $"{ByteText.Format(CompletedBytes)} / {ByteText.Format(TotalBytes)} · 正在校验已下载的数据…";
             }
-            var speed = SpeedBps > 0 ? $"{ByteText.Format(SpeedBps)}/秒" : "正在获取速度…";
+            var speed = SpeedBps > 0 ? $"{ByteText.Format(SpeedBps)}/秒" : (CompletedBytes > 0 ? "等待节点数据…" : "正在获取速度…");
             if (TotalBytes > 0)
             {
                 var remain = SpeedBps > 0 ? TimeSpan.FromSeconds(Math.Max(0, TotalBytes - CompletedBytes) / (double)SpeedBps) : TimeSpan.Zero;
@@ -158,7 +158,7 @@ public sealed class DownloadTask : Bindable
     private string FormatTotal() => TotalBytes > 0 ? ByteText.Format(TotalBytes) : "大小待定";
     [JsonIgnore] public int ProgressPercent => TotalBytes > 0 ? (int)Math.Clamp(CompletedBytes * 100L / TotalBytes, 0, 100) : 0;
     [JsonIgnore] public string PercentDisplay => TotalBytes > 0 ? $"{ProgressPercent}%" : (CompletedBytes > 0 ? ByteText.Format(CompletedBytes) : "等待中");
-    [JsonIgnore] public string SpeedDisplay => Status == DownloadStatus.Downloading ? (SpeedBps > 0 ? $"{ByteText.Format(SpeedBps)}/秒" : "连接中") : "";
+    [JsonIgnore] public string SpeedDisplay => Status == DownloadStatus.Downloading ? (SpeedBps > 0 ? $"{ByteText.Format(SpeedBps)}/秒" : (CompletedBytes > 0 ? "等待数据" : "连接中")) : "";
     [JsonIgnore] public string ErrorDisplay => Error ?? "";
     [JsonIgnore] public string SpeedLimitDisplay => SpeedLimitBytesPerSec > 0 ? $"{ByteText.Format(SpeedLimitBytesPerSec)}/秒" : "不限速";
     [JsonIgnore] public string UrlDisplay => Url;
@@ -292,6 +292,8 @@ public sealed class AppSettings
     public string DownloadDirectory { get; set; } = "";
     public int MaxConcurrentTasks { get; set; } = 3;
     public int MaxConnectionsPerTask { get; set; } = 8;
+    // BT 需要同时保留较多候选节点，单节点掉线时才不会整条链路归零；HTTP 仍用上面的每任务连接数。
+    public int BtMaxConnections { get; set; } = 64;
     public long GlobalLimitBytesPerSec { get; set; } = 0;
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool AutoCategorize { get; set; } = true;

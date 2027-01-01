@@ -46,6 +46,7 @@ public partial class App : Application
             bool legacyDir = AppPaths.MigrateLegacyDownloadSettings(settings);
             settings.MaxConcurrentTasks = Math.Clamp(settings.MaxConcurrentTasks, 1, 32);
             settings.MaxConnectionsPerTask = Math.Clamp(settings.MaxConnectionsPerTask, 1, 64);
+            settings.BtMaxConnections = Math.Clamp(settings.BtMaxConnections, 16, 128);
             settings.TrashRetentionDays = Math.Clamp(settings.TrashRetentionDays, 1, 3650);
             if (settings.FirstRun || legacyDir) { settings.FirstRun = false; try { JsonFiles.Save(AppPaths.SettingsFile, settings); } catch { } }
             ThemeManager.Apply(true);

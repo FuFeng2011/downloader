@@ -13,7 +13,7 @@ public static class AppPaths
     public static string ExtensionDirectory => Path.Combine(AppDirectory, "browser-extension");
     public static string DefaultDownloadDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
     public static string LegacyDownloadDirectory => Path.Combine(DefaultDownloadDirectory, "扶风下载器");
-    public static string VersionDisplay { get; } = typeof(AppPaths).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "2.0.6";
+    public static string VersionDisplay { get; } = typeof(AppPaths).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "2.0.7";
     public static string VersionNumber => VersionDisplay.Split('-')[0];
     public static bool MigrateLegacyDownloadSettings(AppSettings settings)
     {
