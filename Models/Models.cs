@@ -62,6 +62,7 @@ public sealed class DownloadTask : Bindable
     private bool _isIndeterminateOverride;
     private string? _ifRange;
     private string? _resolvedFileName;
+    private bool _isPreparingStorage;
 
     public string Id { get => _id; set => Set(ref _id, value); }
     public string Url { get => _url; set { if (Set(ref _url, value)) Notify(nameof(UrlDisplay)); } }
@@ -98,6 +99,7 @@ public sealed class DownloadTask : Bindable
     [JsonIgnore] public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
     [JsonIgnore] public long SpeedBps { get => _speedBps; set { if (Set(ref _speedBps, value)) Notify(nameof(SpeedDisplay), nameof(DetailLine)); } }
     [JsonIgnore] public int RetryAttempt { get => _retryAttempt; set { if (Set(ref _retryAttempt, value)) Notify(nameof(StatusDisplay), nameof(DetailLine)); } }
+    [JsonIgnore] public bool IsPreparingStorage { get => _isPreparingStorage; set { if (Set(ref _isPreparingStorage, value)) Notify(nameof(StatusDisplay), nameof(DetailLine)); } }
     [JsonIgnore] public string? LastResolvedName { get => _resolvedFileName; set => _resolvedFileName = value; }
     [JsonIgnore] public bool IsInTrash => DeletedAt != null;
     [JsonIgnore] public bool FromBrowser { get; set; }
@@ -120,7 +122,7 @@ public sealed class DownloadTask : Bindable
     [JsonIgnore] public string StatusDisplay => DeletedAt != null ? "已移入回收站" : Status switch
     {
         DownloadStatus.Queued => DeletedAt != null ? "已移入回收站" : "等待中",
-        DownloadStatus.Downloading => RetryAttempt > 0 ? $"连接中断 · 重试 {RetryAttempt}/3" : (CompletedBytes == 0 && RetryAttempt == 0 ? "正在连接…" : "下载中"),
+        DownloadStatus.Downloading => RetryAttempt > 0 ? $"连接中断 · 重试 {RetryAttempt}/3" : (IsPreparingStorage ? "正在准备下载…" : (CompletedBytes == 0 ? "正在连接…" : "下载中")),
         DownloadStatus.Paused => "已暂停",
         DownloadStatus.Failed => "下载失败",
         DownloadStatus.Completed => "已完成",
@@ -138,6 +140,7 @@ public sealed class DownloadTask : Bindable
             if (Status == DownloadStatus.Failed) return string.IsNullOrWhiteSpace(Error) ? "可重试或更换下载链接" : Error;
             if (Status == DownloadStatus.Paused) return $"{Models.ByteText.Format(CompletedBytes)} / {FormatTotal()} · 已保存进度，可继续下载";
             if (Status == DownloadStatus.Queued) return TotalBytes > 0 ? $"共 {ByteText.Format(TotalBytes)} · 等待空闲下载位" : "等待空闲下载位";
+            if (IsPreparingStorage && CompletedBytes == 0 && TotalBytes > 0) return $"共 {ByteText.Format(TotalBytes)} · 正在分配磁盘空间并准备文件…";
             var speed = SpeedBps > 0 ? $"{ByteText.Format(SpeedBps)}/秒" : "正在获取速度…";
             if (TotalBytes > 0)
             {
@@ -166,7 +169,7 @@ public sealed class DownloadTask : Bindable
     [JsonIgnore] public string SizeText => ByteText.Format(CompletedBytes);
     public void NotifyComputedForStatus() => Notify(nameof(StatusDisplay), nameof(DetailLine), nameof(SpeedDisplay), nameof(CanPause), nameof(CanResume), nameof(IsActive), nameof(IsCompleted), nameof(IsIndeterminate), nameof(Icon), nameof(DetailLine), nameof(IsInTrash), nameof(IsNotInTrash), nameof(CanPauseVisible), nameof(CanResumeVisible), nameof(ShowOpenFile), nameof(CanDeleteForever), nameof(CanRestore));
     public void NotifyError() { Notify(nameof(HasError), nameof(DetailLine), nameof(StatusDisplay), nameof(ErrorDisplay)); OnPropertyChanged(nameof(Error)); }
-    public void ResetForRestart() { CompletedBytes = 0; TotalBytes = 0; Segments.Clear(); HlsDone.Clear(); HlsProgress = new(); HlsSegments = null; IsHlsPrepared = false; HlsInitUrl = null; HlsEncrypted = false; ETag = null; LastModified = null; IfRange = null; SupportsRange = false; ContentType = null; LastResolvedName = null; Error = null; CompletedAt = null; StartedAt = null; SpeedBps = 0; RetryAttempt = 0; NotifyProgress(); NotifyAll(); }
+    public void ResetForRestart() { CompletedBytes = 0; TotalBytes = 0; Segments.Clear(); HlsDone.Clear(); HlsProgress = new(); HlsSegments = null; IsHlsPrepared = false; HlsInitUrl = null; HlsEncrypted = false; ETag = null; LastModified = null; IfRange = null; SupportsRange = false; ContentType = null; LastResolvedName = null; Error = null; CompletedAt = null; StartedAt = null; SpeedBps = 0; RetryAttempt = 0; IsPreparingStorage = false; NotifyProgress(); NotifyAll(); }
     public void NotifyAll() { foreach (var p in typeof(DownloadTask).GetProperties().Where(p => p.GetIndexParameters().Length == 0)) OnPropertyChanged(p.Name); }
 }
 

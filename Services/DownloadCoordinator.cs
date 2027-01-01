@@ -310,7 +310,7 @@ public sealed class DownloadCoordinator : IDisposable
                     bool transient = DownloadErrors.IsTransient(ex);
                     if (transient && task.RetryAttempt < 3)
                     {
-                        task.RetryAttempt++; task.Error = "网络连接出现波动，正在自动重试。"; task.NotifyError(); SaveSafe();
+                        task.RetryAttempt++; task.Error = ex is TransientDownloadException ? ex.Message : DownloadErrors.Describe(ex); task.NotifyError(); SaveSafe();
                         try { await Task.Delay(TimeSpan.FromSeconds(task.RetryAttempt == 1 ? 1.5 : task.RetryAttempt * 2), run.Cts.Token).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
                         continue;
                     }

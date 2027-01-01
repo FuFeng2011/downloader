@@ -9,6 +9,17 @@ public static class BtDownloader
 {
     static readonly TimeSpan MetadataTimeout = TimeSpan.FromSeconds(75);
     static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(150);
+    // 无追踪器的磁力链接只靠 DHT；部分网络无法完成 DHT 引导时，用公开追踪器补充节点发现。
+    static readonly string[] PublicTrackers =
+    {
+        "udp://tracker.opentrackr.org:1337/announce",
+        "udp://open.stealth.si:80/announce",
+        "udp://tracker.torrent.eu.org:451/announce",
+        "udp://open.demonii.com:1337/announce",
+        "udp://tracker.qu.ax:6969/announce",
+        "udp://tracker.dler.org:6969/announce",
+        "http://tracker.opentrackr.org:1337/announce"
+    };
     public static async Task<string> DownloadAsync(DownloadTask task, AppSettings settings, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -30,7 +41,7 @@ public static class BtDownloader
             }.ToSettings();
             engine = new ClientEngine(engineSettings);
             var torrentSettings = new TorrentSettingsBuilder { AllowDht = true, AllowPeerExchange = true, AllowInitialSeeding = false, CreateContainingDirectory = false, MaximumConnections = peers, MaximumDownloadRate = rate, UploadSlots = 4, MaximumUploadRate = 1024 * 1024 }.ToSettings();
-            bool stored = !string.IsNullOrWhiteSpace(task.SourcePath) && File.Exists(task.SourcePath);
+            bool stored = !string.IsNullOrWhiteSpace(task.SourcePath) && File.Exists(task.SourcePath); bool addFallbackTrackers = false;
             if (stored)
             {
                 Torrent torrent;
@@ -42,22 +53,30 @@ public static class BtDownloader
                 MagnetLink magnet;
                 if (!MagnetLink.TryParse(task.Url, out magnet!)) throw new FatalDownloadException("磁力链接格式不正确，请更换链接后重试。");
                 manager = await engine.AddAsync(magnet, stage, torrentSettings).ConfigureAwait(false);
+                addFallbackTrackers = magnet.AnnounceUrls.Count == 0;
             }
             else throw new FatalDownloadException("找不到这个种子任务的原始信息，请重新添加种子文件或更换链接。");
             await manager.StartAsync().ConfigureAwait(false);
+            if (addFallbackTrackers)
+            {
+                foreach (string tracker in PublicTrackers)
+                {
+                    try { await manager.TrackerManager.AddTrackerAsync(new Uri(tracker)).ConfigureAwait(false); } catch { /* 一个公开追踪器不可用不影响其余节点发现方式。 */ }
+                }
+            }
             if (!manager.HasMetadata)
             {
                 using var metaCts = CancellationTokenSource.CreateLinkedTokenSource(ct); metaCts.CancelAfter(MetadataTimeout);
                 try { await manager.WaitForMetadataAsync(metaCts.Token).ConfigureAwait(false); }
-                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TransientDownloadException("暂时没有获取到种子信息，可能是网络不通或没有可用节点。稍后会自动重试。"); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TransientDownloadException("暂时没有获取到种子信息。可能没有可用节点，或网络暂时不通。"); }
             }
             ct.ThrowIfCancellationRequested();
-            var meta = manager.Torrent ?? throw new TransientDownloadException("暂时没有获取到种子信息，稍后会自动重试。");
+            var meta = manager.Torrent ?? throw new TransientDownloadException("暂时没有获取到种子信息。可能没有可用节点，或网络暂时不通。");
             if (meta.Files == null || meta.Files.Count == 0) throw new FatalDownloadException("这个种子文件里没有可下载的文件。");
             string? displayName = meta.Files.Count == 1 ? Path.GetFileName(meta.Files[0].Path.Replace('/', Path.DirectorySeparatorChar)) : meta.Name;
             if (string.IsNullOrWhiteSpace(displayName)) displayName = meta.Name;
             if (!string.IsNullOrWhiteSpace(displayName)) task.FileName = ByteText.FileSafe(displayName);
-            task.AutoFileName = false; task.TotalBytes = meta.Size; task.StartedAt ??= DateTime.Now;
+            task.AutoFileName = false; task.TotalBytes = meta.Size; task.StartedAt ??= DateTime.Now; task.IsPreparingStorage = true;
             long present = 0; try { present = Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length); } catch { }
             long needed = Math.Max(0, meta.Size - present);
             if (needed > 0)
@@ -75,16 +94,17 @@ public static class BtDownloader
             {
                 ct.ThrowIfCancellationRequested();
                 await Task.Delay(500, ct).ConfigureAwait(false);
-                if (manager.State == TorrentState.Error) throw new TransientDownloadException("种子连接出现异常，进度已保留，稍后会自动重试。");
+                if (manager.State == TorrentState.Error) throw new TransientDownloadException("种子连接出现异常，进度已保留。");
                 double progress = Math.Clamp(manager.Progress, 0, 100);
                 long bytes = Math.Min(meta.Size, (long)(meta.Size * (progress / 100.0)));
                 if (bytes != lastBytes) { lastBytes = bytes; lastActivity = DateTime.UtcNow; }
                 if (manager.State is TorrentState.Hashing or TorrentState.HashingPaused or TorrentState.FetchingHashes or TorrentState.Metadata or TorrentState.Starting) lastActivity = DateTime.UtcNow;
                 task.TotalBytes = meta.Size; task.CompletedBytes = bytes;
+                if (bytes > 0) task.IsPreparingStorage = false;
                 if (manager.Complete) break;
-                if (DateTime.UtcNow - lastActivity > StallTimeout) throw new TransientDownloadException("暂时没有节点传来新的数据，进度已保留，稍后会自动重试。");
+                if (DateTime.UtcNow - lastActivity > StallTimeout) throw new TransientDownloadException("暂时没有节点传来新的数据，进度已保留。");
             }
-            task.CompletedBytes = meta.Size;
+            task.IsPreparingStorage = false; task.CompletedBytes = meta.Size;
             await manager.StopAsync(TimeSpan.FromSeconds(8)).ConfigureAwait(false); stopped = true;
             engine.Dispose(); engine = null;
             return stage;
@@ -92,7 +112,7 @@ public static class BtDownloader
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (FatalDownloadException) { throw; }
         catch (TransientDownloadException) { throw; }
-        catch { throw new TransientDownloadException("种子传输暂时中断，进度已保留，稍后会自动重试。"); }
+        catch { throw new TransientDownloadException("种子传输暂时中断，进度已保留。"); }
         finally
         {
             if (!stopped && manager != null) { try { await manager.StopAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false); } catch { } }
