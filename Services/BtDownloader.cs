@@ -11,7 +11,7 @@ public static class BtDownloader
     static readonly TimeSpan MetadataTimeout = TimeSpan.FromSeconds(75);
     static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(150);
     static readonly TimeSpan PreparationTimeout = TimeSpan.FromSeconds(180);
-    static readonly TimeSpan ValidationTimeout = TimeSpan.FromMinutes(30);
+    static readonly TimeSpan ValidationStallTimeout = TimeSpan.FromMinutes(3);
     // 无追踪器的磁力链接只靠 DHT；部分网络无法完成 DHT 引导时，用公开追踪器补充节点发现。
     static readonly string[] PublicTrackers =
     {
@@ -114,6 +114,7 @@ public static class BtDownloader
             }
             long lastBytes = -1; DateTime lastActivity = DateTime.UtcNow, preparingSince = DateTime.UtcNow;
             double displayedRate = 0; int quietTicks = 0;
+            long lastHashedBytes = -1; DateTime lastHashProgress = DateTime.UtcNow;
             while (true)
             {
                 ct.ThrowIfCancellationRequested();
@@ -139,8 +140,9 @@ public static class BtDownloader
                 if (bytes != lastBytes) { lastBytes = bytes; lastActivity = DateTime.UtcNow; }
                 if (manager.State is TorrentState.Hashing or TorrentState.HashingPaused)
                 {
-                    // 暂停后继续需要重新校验已经落盘的分片，耗时随已下载体积增长，不能当作卡死。
-                    if (DateTime.UtcNow - preparingSince > ValidationTimeout) throw new TransientDownloadException("校验已下载数据的时间过长，请稍后重试。进度已保留。");
+                    // 恢复几个 GB 的分片可能需要很久；按校验进度是否继续来判断卡死，不设总时长上限。
+                    if (bytes != lastHashedBytes) { lastHashedBytes = bytes; lastHashProgress = DateTime.UtcNow; }
+                    if (DateTime.UtcNow - lastHashProgress > ValidationStallTimeout) throw new TransientDownloadException("校验已下载数据长时间没有进展，请稍后重试。进度已保留。");
                     lastActivity = DateTime.UtcNow;
                     task.IsPreparingStorage = true;
                 }
