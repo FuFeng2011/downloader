@@ -94,8 +94,8 @@ public sealed class SettingsWindow : FluentWindow
         var browserActions = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
         var copy = DialogKit.Button("点击复制", "PrimaryButtonStyle"); copy.MinWidth = 140; copy.Padding = new Thickness(24, 0, 24, 0); copy.Margin = new Thickness(0, 0, 8, 6);
         copy.Click += (_, _) => { try { Clipboard.SetText(pathBox.Text); status.Text = "扩展路径已复制。到浏览器扩展页点「加载解压缩的扩展」，粘贴路径并选中这个文件夹。"; status.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush"); _error.Visibility = Visibility.Collapsed; } catch { Fail("没能复制扩展路径。剪贴板可能正被其他程序占用，请稍后再点一次。"); } };
-        var edge = DialogKit.Button("打开 Edge 扩展页"); edge.Margin = new Thickness(0, 0, 8, 6); edge.Click += (_, _) => { try { BrowserRegistration.OpenExtensions("msedge"); } catch (Exception ex) { Fail("没有打开 Edge。" + DownloadErrors.Describe(ex)); } };
-        var chrome = DialogKit.Button("打开 Chrome 扩展页"); chrome.Margin = new Thickness(0, 0, 8, 6); chrome.Click += (_, _) => { try { BrowserRegistration.OpenExtensions("chrome"); } catch (Exception ex) { Fail("没有打开 Chrome。" + DownloadErrors.Describe(ex)); } };
+        var edge = DialogKit.Button("打开 Edge 扩展页"); edge.Margin = new Thickness(0, 0, 8, 6); edge.Click += (_, _) => { try { BrowserRegistration.OpenExtensions("msedge"); } catch { Fail("没有打开 Edge。请确认已安装 Microsoft Edge，或手动在 Edge 地址栏输入 edge://extensions/。"); } };
+        var chrome = DialogKit.Button("打开 Chrome 扩展页"); chrome.Margin = new Thickness(0, 0, 8, 6); chrome.Click += (_, _) => { try { BrowserRegistration.OpenExtensions("chrome"); } catch { Fail("没有打开 Chrome。请确认已安装 Google Chrome，或手动在 Chrome 地址栏输入 chrome://extensions/。"); } };
         browserActions.Children.Add(copy); browserActions.Children.Add(edge); browserActions.Children.Add(chrome); browser.Children.Add(browserActions);
         AddCard(browserPage, browser); pages.Children.Add(browserPage);
 

@@ -98,7 +98,8 @@ public static class BrowserRegistration
     public static void OpenExtensions(string browser)
     {
         string exe = browser == "msedge" ? FindBrowser("msedge.exe", @"Application\msedge.exe") : browser == "chrome" ? FindBrowser("chrome.exe", @"Application\chrome.exe") : throw new ArgumentOutOfRangeException(nameof(browser));
-        Process.Start(new ProcessStartInfo(exe, browser == "msedge" ? "msedge://extensions/" : "chrome://extensions/") { UseShellExecute = true });
+        // Edge 的内部页面协议是 edge://，不是 msedge://；传错只会开出一个普通新标签页。
+        Process.Start(new ProcessStartInfo(exe, browser == "msedge" ? "edge://extensions/" : "chrome://extensions/") { UseShellExecute = true });
     }
 
     static string FindBrowser(string exeName, string relative)

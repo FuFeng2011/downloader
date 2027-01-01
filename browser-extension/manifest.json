@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsVeHfOd5hsslAc4Fn3K5aixteEIjHtkDi1zVpZi/mo5nbHVs0VUyh2HNV1sDyAhoE/7uq2Sx5NRYmElkiHfYfwUw9+aaaU+VHlAzZXwaNHhxYxjJMglbueTwYCyaQ71FUKoX183IKUcYglTm/DSFzNvT5BRf/c2F6J76mWs1urwK+cbx+pqACegzE9MTWT2+SqGEzV++FXgHMjP/ah78CRJgVBfcOt9wRBTlmMVhid0ulg7+6LBeARzafS3vRGy/2cifnMbuNouGQQvgFWq4C+OQeN3Ma1r/6HRIuXD1fMq/A8FaSh8lvGQxap8M7BNj+/LscQfpCKszfoad8cK2ZQIDAQAB",
   "name": "扶风下载器（新版）· 浏览器接管",
-  "version": "2.0.7",
+  "version": "2.0.8",
   "description": "把浏览器下载交给本机的扶风下载器。支持右键下载、视频资源识别，不连接到任何远程服务。",
   "permissions": [
     "downloads",

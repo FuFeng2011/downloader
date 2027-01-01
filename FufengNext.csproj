@@ -11,8 +11,8 @@
     <RootNamespace>FufengNext</RootNamespace>
     <ApplicationIcon>Assets\fufeng.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.0.7</Version>
-    <InformationalVersion>2.0.7</InformationalVersion>
+    <Version>2.0.8</Version>
+    <InformationalVersion>2.0.8</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>扶风下载器</Product>
     <Company>Fufeng</Company>
